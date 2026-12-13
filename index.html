@@ -492,10 +492,10 @@ function liveApi() {
 const api = SUPABASE_URL && SUPABASE_KEY ? liveApi() : demoApi();
 
 /* ===== Ümumi: toast, sheet, səs, mövzu ===== */
-function toast(t, click) {
+function toast(t, click, ms) {
   const d = document.createElement("div"); d.className = "toast" + (click ? " click" : ""); d.textContent = t; document.body.append(d);
   if (click) d.onclick = () => { d.remove(); click(); };
-  setTimeout(() => d.remove(), click ? 4500 : 2800);
+  setTimeout(() => d.remove(), ms || (click ? 4500 : 2800));
 }
 function sheet(html) {
   const w = document.createElement("div"); w.className = "sheetw"; w.innerHTML = `<div class="bd"></div><div class="sheet" role="dialog">${html}</div>`;
@@ -1038,6 +1038,15 @@ const b64u = s => { const r = atob((s + "=".repeat((4 - s.length % 4) % 4)).repl
 const sameKey = (a, b) => a && b && a.byteLength === b.length && new Uint8Array(a).every((v, i) => v === b[i]);
 const PUSH = {
   can: () => !api.demo && location.protocol === "https:" && "serviceWorker" in navigator && "PushManager" in window && "Notification" in window,
+  why() {
+    if (api.demo) return "demo rejimi";
+    if (location.protocol !== "https:") return "ünvan https deyil";
+    if (/; wv\)|FBAN|FBAV|Instagram|Telegram|Line\/|AppsGeyser/i.test(navigator.userAgent)) return "bu tətbiq daxili pəncərədir, saytı Chrome-da aç";
+    if (!("serviceWorker" in navigator)) return "serviceWorker yoxdur";
+    if (!("PushManager" in window)) return "PushManager yoxdur";
+    if (!("Notification" in window)) return "Notification yoxdur";
+    return "naməlum, brauzer: " + navigator.userAgent.slice(0, 80);
+  },
   state() { if (!this.can()) return "off"; if (Notification.permission === "denied") return "blocked"; return Notification.permission === "granted" && store("push") !== "0" ? "on" : "idle"; },
   label() { return ({on: "🔔 Bildirişlər: aktiv (söndürmək üçün bas)", idle: "🔔 Bildirişləri aktiv et", blocked: "🔕 Bildiriş brauzerdə bloklanıb", off: "🔕 Bildiriş bu rejimdə dəstəklənmir"})[this.state()]; },
   async reg() { const g = await navigator.serviceWorker.getRegistration(); return g || null; },
@@ -1152,7 +1161,7 @@ document.addEventListener("click", async e => {
     if (a === "pushx") { store("pushx", "1"); b.parentElement.remove(); }
     if (a === "pushon" || a === "pushtoggle") {
       const st = PUSH.state();
-      if (st === "off") toast("Bildiriş üçün saytı Chrome-da aç");
+      if (st === "off") toast("Bildiriş dəstəklənmir: " + PUSH.why(), null, 9000);
       else if (st === "blocked") toast("Bildiriş brauzer ayarlarında bloklanıb");
       else if (st === "on" && a === "pushtoggle") { await PUSH.disable(); toast("Bildirişlər söndürüldü"); }
       else { await PUSH.enable(); const bar = $("#pushbar"); bar && bar.remove(); const r = await api.pushTest(); toast(r && r.sent ? "Bildirişlər aktivdir ✅" : "Aktivdir, amma sınaq göndərilmədi" + (r && r.err ? ": " + r.err : "")); }
